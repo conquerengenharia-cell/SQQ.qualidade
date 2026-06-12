@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SGQ — PBQP-h · ISO 9001</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#F8F7F4;--surface:#FFFFFF;--surface2:#F1EFE8;
+  --border:#E2E0D8;--border2:#CCCAB8;
+  --text:#1A1A18;--text2:#5C5B55;--text3:#8F8D85;
+  --blue:#185FA5;--blue-bg:#EBF3FB;--blue-text:#0C447C;
+  --green:#3B6D11;--green-bg:#EAF3DE;--green-text:#27500A;
+  --amber:#854F0B;--amber-bg:#FAEEDA;--amber-text:#633806;
+  --red:#A32D2D;--red-bg:#FCEBEB;--red-text:#791F1F;
+  --gray-bg:#F1EFE8;--gray-text:#444441;
+  --radius:8px;--radius-lg:12px;
+  --font:'Inter',system-ui,sans-serif;
+}
+body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:14px;line-height:1.5}
+
+/* Layout */
+.layout{display:flex;height:100vh;overflow:hidden}
+.sidebar{width:220px;min-width:220px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto}
+.main{flex:1;overflow-y:auto;background:var(--bg)}
+.page{display:none;padding:28px 32px;max-width:1100px}
+.page.active{display:block}
+
+/* Sidebar */
+.sb-header{padding:18px 16px 14px;border-bottom:1px solid var(--border)}
+.sb-logo{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;color:var(--text)}
+.sb-logo svg{color:var(--blue)}
+.sb-badge{font-size:10px;color:var(--text3);margin-top:2px;letter-spacing:.02em}
+.sb-section{padding:16px 14px 4px;font-size:10px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.08em}
+.nav-item{display:flex;align-items:center;gap:9px;padding:8px 12px;margin:1px 8px;border-radius:var(--radius);cursor:pointer;font-size:13px;color:var(--text2);transition:all .12s;border:none;background:none;width:calc(100% - 16px);text-align:left}
+.nav-item:hover{background:var(--surface2);color:var(--text)}
+.nav-item.active{background:var(--blue-bg);color:var(--blue-text);font-weight:500}
+.nav-item svg{width:16px;height:16px;flex-shrink:0}
+
+/* Page header */
+.ph{margin-bottom:24px}
+.ph h1{font-size:20px;font-weight:600;color:var(--text)}
+.ph p{font-size:13px;color:var(--text2);margin-top:3px}
+
+/* Metrics grid */
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px}
+.metric{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px}
+.metric-label{font-size:12px;color:var(--text3);margin-bottom:6px}
+.metric-value{font-size:26px;font-weight:600;line-height:1}
+.metric-sub{font-size:11px;color:var(--text3);margin-top:5px}
+
+/* Cards */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;margin-bottom:16px}
+.card-title{font-size:13px;font-weight:600;color:var(--text);margin-bottom:14px;display:flex;align-items:center;gap:7px}
+.card-title svg{width:15px;height:15px;color:var(--text3)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+
+/* Badges */
+.badge{display:inline-flex;align-items:center;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:500;white-space:nowrap}
+.badge-success{background:var(--green-bg);color:var(--green-text)}
+.badge-warning{background:var(--amber-bg);color:var(--amber-text)}
+.badge-danger{background:var(--red-bg);color:var(--red-text)}
+.badge-info{background:var(--blue-bg);color:var(--blue-text)}
+.badge-gray{background:var(--gray-bg);color:var(--gray-text)}
+
+/* Table */
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;padding:9px 12px;border-bottom:1px solid var(--border);font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.05em;white-space:nowrap}
+td{padding:10px 12px;border-bottom:1px solid var(--border);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:var(--surface2)}
+.td-code{font-family:monospace;font-size:12px;font-weight:600;color:var(--blue-text)}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:var(--radius);font-size:13px;font-weight:500;cursor:pointer;border:1px solid var(--border2);background:var(--surface);color:var(--text);font-family:var(--font);transition:all .12s;white-space:nowrap}
+.btn:hover{background:var(--surface2);border-color:var(--border2)}
+.btn-primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn-primary:hover{background:#1251891f;border-color:var(--blue);background:#0C447C}
+.btn-sm{padding:5px 10px;font-size:12px}
+.btn-ghost{border-color:transparent;background:transparent}
+.btn-ghost:hover{background:var(--surface2)}
+.actions-row{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap}
+
+/* Forms */
+.form-group{margin-bottom:14px}
+.form-label{font-size:12px;font-weight:500;color:var(--text2);margin-bottom:5px;display:block}
+input[type=text],input[type=date],input[type=number],select,textarea{
+  width:100%;padding:8px 11px;border:1px solid var(--border2);border-radius:var(--radius);
+  font-size:13px;background:var(--surface);color:var(--text);font-family:var(--font);
+  transition:border .12s;outline:none
+}
+input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(24,95,165,.1)}
+textarea{resize:vertical;min-height:72px}
+.form-card{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;margin-bottom:16px}
+.form-card .card-title{font-size:14px;font-weight:600;margin-bottom:16px}
+
+/* Progress bar */
+.prog-wrap{margin-bottom:11px}
+.prog-header{display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px}
+.prog-bar{background:var(--surface2);border-radius:4px;height:7px;overflow:hidden}
+.prog-fill{height:100%;border-radius:4px;transition:width .4s}
+
+/* Chart bars */
+.chart-bars{display:flex;align-items:flex-end;gap:8px;height:130px;padding-top:8px}
+.chart-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px}
+.chart-val{font-size:11px;font-weight:500;color:var(--text2)}
+.chart-bar-el{width:100%;border-radius:4px 4px 0 0;background:var(--blue);min-height:4px}
+.chart-month{font-size:11px;color:var(--text3)}
+
+/* Indicator cards */
+.ind-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.ind-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px}
+.ind-name{font-size:12px;color:var(--text3);margin-bottom:6px}
+.ind-val{font-size:24px;font-weight:600;line-height:1;margin-bottom:2px}
+.ind-unit{font-size:13px;font-weight:400;color:var(--text3)}
+.ind-meta{font-size:11px;color:var(--text3);margin-bottom:8px}
+
+/* Proc list */
+.proc-item{display:flex;align-items:center;gap:9px;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}
+.proc-item:last-child{border-bottom:none}
+.proc-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+
+/* Toast */
+.toast{position:fixed;bottom:24px;right:24px;background:var(--text);color:#fff;padding:11px 18px;border-radius:var(--radius-lg);font-size:13px;z-index:999;opacity:0;transform:translateY(8px);transition:all .2s;pointer-events:none}
+.toast.show{opacity:1;transform:translateY(0)}
+
+/* Delete btn */
+.del-btn{background:none;border:none;cursor:pointer;color:var(--text3);padding:4px;border-radius:4px;display:inline-flex;align-items:center;transition:color .12s}
+.del-btn:hover{color:var(--red)}
+
+/* Empty state */
+.empty{text-align:center;padding:40px 20px;color:var(--text3);font-size:13px}
+
+/* Responsive */
+@media(max-width:700px){
+  .metrics{grid-template-columns:1fr 1fr}
+  .grid2{grid-template-columns:1fr}
+  .sidebar{width:56px;min-width:56px}
+  .nav-item span,.sb-badge,.sb-logo span,.sb-section{display:none}
+  .page{padding:16px}
+}
+</style>
+</head>
+<body>
+
+<div class="toast" id="toast"></div>
+
+<div class="layout">
+
+<!-- Sidebar -->
+<nav class="sidebar" aria-label="Navegação principal">
+  <div class="sb-header">
+    <div class="sb-logo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      <span>SGQ Qualidade</span>
+    </div>
+    <div class="sb-badge">PBQP-h · ISO 9001:2015</div>
+  </div>
+  <div class="sb-section">Principal</div>
+  <button class="nav-item active" onclick="nav('dashboard',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+    <span>Dashboard</span>
+  </button>
+  <div class="sb-section">Documentação</div>
+  <button class="nav-item" onclick="nav('documentos',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+    <span>Documentos</span>
+  </button>
+  <button class="nav-item" onclick="nav('procedimentos',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    <span>Procedimentos</span>
+  </button>
+  <div class="sb-section">Qualidade</div>
+  <button class="nav-item" onclick="nav('ncs',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    <span>Não conformidades</span>
+  </button>
+  <button class="nav-item" onclick="nav('auditorias',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    <span>Auditorias</span>
+  </button>
+  <button class="nav-item" onclick="nav('indicadores',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+    <span>Indicadores</span>
+  </button>
+  <div class="sb-section">RH / Obra</div>
+  <button class="nav-item" onclick="nav('treinamentos',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+    <span>Treinamentos</span>
+  </button>
+  <button class="nav-item" onclick="nav('fornecedores',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+    <span>Fornecedores</span>
+  </button>
+</nav>
+
+<!-- Main content -->
+<main class="main">
+
+<!-- DASHBOARD -->
+<div class="page active" id="p-dashboard">
+  <div class="ph"><h1>Visão geral</h1><p>SGQ — PBQP-h nível A · ISO 9001:2015</p></div>
+  <div class="metrics" id="dash-metrics">
+    <div class="metric"><div class="metric-label">Documentos ativos</div><div class="metric-value" id="dm-docs">—</div><div class="metric-sub" id="dm-docs2"></div></div>
+    <div class="metric"><div class="metric-label">NCs abertas</div><div class="metric-value" id="dm-ncs" style="color:var(--red)">—</div><div class="metric-sub" id="dm-ncs2"></div></div>
+    <div class="metric"><div class="metric-label">Auditorias 2025</div><div class="metric-value" id="dm-auds">—</div><div class="metric-sub">planejadas este ano</div></div>
+    <div class="metric"><div class="metric-label">Eficácia treinamentos</div><div class="metric-value" id="dm-tref" style="color:var(--green)">—</div><div class="metric-sub">meta: ≥ 80%</div></div>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <div class="card-title">Conformidade por requisito ISO 9001</div>
+      <div id="req-bars"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Pendências críticas</div>
+      <table><thead><tr><th>Atividade</th><th>Prazo</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>Revisão PQ-03</td><td>15/06</td><td><span class="badge badge-warning">Pendente</span></td></tr>
+        <tr><td>Auditoria interna</td><td>10/07</td><td><span class="badge badge-info">Planejado</span></td></tr>
+        <tr><td>Fechar NC-007</td><td>20/06</td><td><span class="badge badge-danger">Atrasado</span></td></tr>
+        <tr><td>Trein. operadores</td><td>30/06</td><td><span class="badge badge-success">OK</span></td></tr>
+      </tbody></table>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">Índice de qualidade — últimos 6 meses</div>
+    <div class="chart-bars" id="dash-chart"></div>
+  </div>
+</div>
+
+<!-- DOCUMENTOS -->
+<div class="page" id="p-documentos">
+  <div class="ph"><h1>Gestão de documentos</h1><p>Controle conforme ISO 9001 cláusula 7.5 e PBQP-h</p></div>
+  <div class="actions-row">
+    <button class="btn btn-primary" onclick="toggleForm('fdoc')">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      Novo documento
+    </button>
+  </div>
+  <div class="form-card" id="fdoc" style="display:none">
+    <div class="card-title">Cadastrar documento</div>
+    <div class="grid2">
+      <div class="form-group"><label class="form-label">Código</label><input type="text" id="d-cod" placeholder="Ex: PQ-010"></div>
+      <div class="form-group"><label class="form-label">Revisão</label><input type="text" id="d-rev" placeholder="Rev. 00"></div>
+    </div>
+    <div class="form-group"><label class="form-label">Título</label><input type="text" id="d-title" placeholder="Nome do documento"></div>
+    <div class="grid2">
+      <div class="form-group"><label class="form-label">Tipo</label>
+        <select id="d-tipo"><option>Procedimento</option><option>Instrução de trabalho</option><option>Formulário</option><option>Política</option><option>Manual</option></select>
+      </div>
+      <div class="form-group"><label class="form-label">Responsável</label><input type="text" id="d-resp" placeholder="Nome"></div>
+    </div>
+    <div class="grid2">
+      <div class="form-group"><label class="form-label">Data de emissão</label><input type="date" id="d-data"></div>
+      <div class="form-group"><label class="form-label">Próxima revisão</label><input type="date" id="d-prox"></div>
+    </div>
+    <div class="form-group"><label class="form-label">Status</label>
+      <select id="d-status"><option>Vigente</option><option>Em revisão</option><option>Obsoleto</option></select>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-primary" onclick="saveDoc()">Salvar documento</button>
+      <button class="btn" onclick="toggleForm('fdoc')">Cancelar</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="table-wrap"><table>
+      <thead><tr><th>Código</th><th>Título</th><th>Tipo</th><th>Rev.</th><th>Responsável</th><th>Próx. revisão</th><th>Status</th><th></th></tr></thead>
+      <tbody id="doc-tbody"><tr><td colspan="8" class="empty">Carregando...</td></tr></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- PROCEDIMENTOS -->
+<div class="page" id="p-procedimentos">
+  <div class="ph"><h1>Procedimentos do SGQ</h1><p>Mapa de procedimentos obrigatórios e operacionais</p></div>
+  <div class="grid2">
+    <div class="card">
+      <div class="card-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>
+        Obrigatórios PBQP-h / ISO 9001
+      </div>
+      <div id="proc-obrig"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+        Operacionais de obra
+      </div>
+      <div id="proc-op"></div>
+    </div>
+  </div>
+  <div class="card" style="background:var(--blue-bg);border-color:rgba(24,95,165,.15)">
+    <div class="card-title" style="color:var(--blue-text)">Cláusulas ISO 9001:2015 cobertas</div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px" id="clausulas"></div>
+  </div>
+</div>
+
+<!-- NÃO CONFORMIDADES -->
+<div class="page" id="p-ncs">
+  <div class="ph"><h1>Não conformidades</h1><p>Registro e acompanhamento — ISO 9001 cláusula 10.2</p></div>
+  <div class="actions-row">
+    <button class="btn btn-primary" onclick="toggleForm('fnc')">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      Registrar NC
+    </button>
+  </div>
+  <div class="form-card" id="fnc" style="display:none">
+    <div class="card-title">Nova não conformidade</div>
+    <div class="grid2">
+      <div class="form-group"><label class="form-label">Número</label><input type="text" id="nc-num" placeholder="NC-XXX"></div>
+      <div class="form-group"><label class="form-label">Data</label><input type="date" id="nc-data"></div>
+    </div>
+    <div class="form-group"><label class="form-label">Descrição</label><textarea id="nc-desc" placeholder="Descreva o problema encontrado..."></textarea></div>
+    <div class="grid2">
+      <div class="form-group"><label class="form-label">Origem</label>
+        <select id="nc-orig"><option>Auditoria interna</option><option>Auditoria externa</option><option>Inspeção de obra</option><option>Reclamação de cliente</option><option>Análise crítica</option></select>
+      </div>
+      <div class="form-group"><label class="form-label">Grau</label>
+        <select id="nc-grau"><option>Menor</option><option>Maior</option><option>Crítica</option></select>
+      </div>
+    </div>
+    <div class="form-group"><label class="form-label">Responsável pela ação</label><input type="text" id="nc-resp" placeholder="Nome"></div>
+    <div class="form-group"><label class="form-label">Ação corretiva</label><textarea id="nc-acao" placeholder="Descreva a ação corretiva proposta..."></textarea></div>
+    <div class="grid2">
+      <div class="form-group"><label class="form-label">Prazo</label><input type="date" id="nc-prazo"></div>
+      <div class="form-group"><label class="form-label">Status</label>
+        <select id="nc-status"><option>Aberta</option><option>Em andamento</option><option>Fechada</option></select>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-primary" onclick="saveNC()">Registrar NC</button>
+      <button class="btn" onclick="toggleForm('fnc')">Cancelar</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="table-wrap"><table>
+      <thead><tr><th>Nº</th><th>Descrição</th><th>Origem</th><th>Grau</th><th>Responsável</th><th>Prazo</th><th>Status</th><th></th></tr></thead>
+      <tbody id="nc-tbody"><tr><td colspan="8" class="empty">Carregando...</td></tr></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- AUDITORIAS -->
+<div class="page" id="p-auditorias">
+  <div class="ph"><h1>Auditorias internas</h1><p>Programa de auditoria — ISO 9001 cláusula 9.2</p></div>
+  <div class="actions-row">
+    <button class="btn btn-primary" onclick="toggleForm('faud')">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      Agendar auditoria
+    </button>
+  </div>
+  <div class="form-card" id="faud" style="display:none">
+    <div class="card-title">Agendar auditoria interna</div>
+    <div class="grid2">
+      <div class="form-group"><label class="form-label">Número</label><input type="text" id="a-num" placeholder="AI-2025-XXX"></div>
+      <div class="form-group"><label class="form-label">Data</label><input type="date" id="a-data"></div>
+    </div>
+    <div class="grid2">
+      <div class="form-group"><label class="form-label">Auditor</label><input type="text" id="a-aud" placeholder="Nome do auditor"></div>
+      <div class="form-group"><label class="form-label">Área / Processo</label><input type="text" id="a-area" placeholder="Ex: Execução de obra"></div>
+    </div>
+    <div class="form-group"><label class="form-label">Escopo (cláusulas auditadas)</label><textarea id="a-esc" placeholder="Ex: Cláusulas 7.5, 8.4, 9.1..."></textarea></div>
+    <div class="grid2">
+      <div class="form-group"><label class="form-label">NCs encontradas</label><input type="number" id="a-ncs" placeholder="0" min="0"></div>
+      <div class="form-group"><label class="form-label">Status</label>
+        <select id="a-status"><option>Planejada</option><option>Em andamento</option><option>Concluída</option></select>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-primary" onclick="saveAud()">Agendar</button>
+      <button class="btn" onclick="toggleForm('faud')">Cancelar</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="table-wrap"><table>
+      <thead><tr><th>Nº</th><th>Data</th><th>Auditor</th><th>Área</th><th>NCs</th><th>Status</th><th></th></tr></thead>
+      <tbody id="aud-tbody"><tr><td colspan="7" class="empty">Carregando...</td></tr></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- INDICADORES -->
+<div class="page" id="p-indicadores">
+  <div class="ph"><h1>Indicadores de qualidade</h1><p>Monitoramento de desempenho — ISO 9001 cláusula 9.1</p></div>
+  <div class="ind-grid" id="ind-grid"></div>
+</div>
+
+<!-- TREINAMENTOS -->
+<div class="page" id="p-treinamentos">
+  <div class="ph"><h1>Treinamentos e competências</h1><p>Gestão de competências — ISO 9001 cláusula 7.2 e PBQP-h</p></div>
+  <div class="actions-row">
+    <button class="btn btn-primary" onclick="toggleForm('ftrei')">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      Registrar treinamento
+    </button>
+  </div>
+  <div class="form-card" id="ftrei" style="display:none">
+    <div class="card-title">Registrar treinamento</div>
+    <div class="grid2">
+      <div class="form-group"><label class="form-label">Treinamento</label><input type="text" id="t-nome" placeholder="Nome"></div>
+      <div class="form-group"><label class="form-label">Data</label><input type="date" id="t-data"></div>
+    </div>
+    <div class="grid2">
+      <div class="form-group"><label class="form-label">Instrutor</label><input type="text" id="t-inst" placeholder="Nome"></div>
+      <div class="form-group"><label class="form-label">Carga horária</label><input type="text" id="t-ch" placeholder="Ex: 8h"></div>
+    </div>
+    <div class="grid2">
+      <div class="form-group"><label class="form-label">Participantes</label><input type="text" id="t-part" placeholder="Ex: 10 pedreiros"></div>
+      <div class="form-group"><label class="form-label">Eficácia (%)</label><input type="number" id="t-ef" placeholder="0-100" min="0" max="100"></div>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-primary" onclick="saveTrei()">Salvar</button>
+      <button class="btn" onclick="toggleForm('ftrei')">Cancelar</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="table-wrap"><table>
+      <thead><tr><th>Treinamento</th><th>Data</th><th>Instrutor</th><th>C.H.</th><th>Participantes</th><th>Eficácia</th><th></th></tr></thead>
+      <tbody id="trei-tbody"><tr><td colspan="7" class="empty">Carregando...</td></tr></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- FORNECEDORES -->
+<div class="page" id="p-fornecedores">
+  <div class="ph"><h1>Qualificação de fornecedores</h1><p>Controle de fornecedores externos — ISO 9001 cláusula 8.4</p></div>
+  <div class="actions-row">
+    <button class="btn btn-primary" onclick="toggleForm('fforn')">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      Cadastrar fornecedor
+    </button>
+  </div>
+  <div class="form-card" id="fforn" style="display:none">
+    <div class="card-title">Cadastrar fornecedor</div>
+    <div class="grid2">
+      <div class="form-group"><label class="form-label">Razão social</label><input type="text" id="f-nome" placeholder="Nome da empresa"></div>
+      <div class="form-group"><label class="form-label">CNPJ</label><input type="text" id="f-cnpj" placeholder="00.000.000/0001-00"></div>
+    </div>
+    <div class="grid2">
+      <div class="form-group"><label class="form-label">Produto / Serviço</label><input type="text" id="f-prod" placeholder="Ex: Concreto usinado"></div>
+      <div class="form-group"><label class="form-label">Avaliação (0–10)</label><input type="number" id="f-nota" placeholder="0.0" min="0" max="10" step="0.1"></div>
+    </div>
+    <div class="form-group"><label class="form-label">Status</label>
+      <select id="f-status"><option>Qualificado</option><option>Em avaliação</option><option>Suspenso</option><option>Desqualificado</option></select>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-primary" onclick="saveForn()">Salvar</button>
+      <button class="btn" onclick="toggleForm('fforn')">Cancelar</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="table-wrap"><table>
+      <thead><tr><th>Razão social</th><th>CNPJ</th><th>Produto/Serviço</th><th>Avaliação</th><th>Status</th><th></th></tr></thead>
+      <tbody id="forn-tbody"><tr><td colspan="6" class="empty">Carregando...</td></tr></tbody>
+    </table></div>
+  </div>
+</div>
+
+</main>
+</div>
+
+<script>
+const API = '';
+
+// ── Navigation ──────────────────────────────────────────────────
+function nav(name, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('p-' + name).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  el.classList.add('active');
+  loadPage(name);
+}
+
+function toggleForm(id) {
+  const el = document.getElementById(id);
+  el.style.display = el.style.display === 'none' ? 'block' : 'none';
+}
+
+// ── Toast ───────────────────────────────────────────────────────
+function toast(msg, type = 'ok') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.background = type === 'err' ? 'var(--red)' : 'var(--text)';
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+// ── API helpers ─────────────────────────────────────────────────
+async function api(method, url, body) {
+  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body) opts.body = JSON.stringify(body);
+  const r = await fetch(API + url, opts);
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+
+// ── Badges ──────────────────────────────────────────────────────
+function badgeStatus(s) {
+  const map = { Vigente:'success', Concluída:'success', Qualificado:'success', Fechada:'success',
+                'Em revisão':'warning','Em andamento':'warning','Em avaliação':'warning',Planejada:'info',
+                Aberta:'warning', Atrasado:'danger', Suspenso:'danger', Desqualificado:'danger', Crítica:'danger', Obsoleto:'gray' };
+  return `<span class="badge badge-${map[s]||'gray'}">${s}</span>`;
+}
+function badgeGrau(g) {
+  const map={Menor:'info',Maior:'warning',Crítica:'danger'};
+  return `<span class="badge badge-${map[g]||'gray'}">${g}</span>`;
+}
+function delBtn(endpoint, id, cb) {
+  return `<button class="del-btn" title="Excluir" onclick="delRow('${endpoint}',${id},${cb})">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+  </button>`;
+}
+
+async function delRow(endpoint, id, cbName) {
+  if (!confirm('Confirmar exclusão?')) return;
+  await api('DELETE', `/api/${endpoint}/${id}`);
+  toast('Registro excluído.');
+  window[cbName]();
+}
+
+// ── Dashboard ───────────────────────────────────────────────────
+async function loadDashboard() {
+  const d = await api('GET', '/api/dashboard');
+  document.getElementById('dm-docs').textContent = d.docs.total;
+  document.getElementById('dm-docs2').textContent = `${d.docs.revisao} em revisão`;
+  document.getElementById('dm-ncs').textContent = d.ncs.total;
+  document.getElementById('dm-ncs2').textContent = `${d.ncs.criticas} crítica(s)`;
+  document.getElementById('dm-auds').textContent = `${d.auds.concluidas}/${d.auds.total}`;
+  document.getElementById('dm-tref').textContent = d.eficacia + '%';
+
+  const reqs = [
+    {name:'Contexto da organização (cl. 4)',pct:85},
+    {name:'Liderança e política (cl. 5)',pct:90},
+    {name:'Planejamento do SGQ (cl. 6)',pct:80},
+    {name:'Apoio e recursos (cl. 7)',pct:75},
+    {name:'Operação e controle (cl. 8)',pct:70},
+    {name:'Avaliação de desempenho (cl. 9)',pct:85},
+    {name:'Melhoria contínua (cl. 10)',pct:65},
+  ];
+  document.getElementById('req-bars').innerHTML = reqs.map(r => {
+    const c = r.pct>=80?'var(--green)':r.pct>=60?'var(--amber)':'var(--red)';
+    return `<div class="prog-wrap"><div class="prog-header"><span>${r.name}</span><span style="font-weight:600;color:${c}">${r.pct}%</span></div><div class="prog-bar"><div class="prog-fill" style="width:${r.pct}%;background:${c}"></div></div></div>`;
+  }).join('');
+
+  const months=['Jan','Fev','Mar','Abr','Mai','Jun'];
+  const vals=[72,75,80,78,85,87];
+  const mx=Math.max(...vals);
+  document.getElementById('dash-chart').innerHTML=months.map((m,i)=>{
+    const h=Math.round((vals[i]/mx)*100);
+    return `<div class="chart-col"><div class="chart-val">${vals[i]}%</div><div class="chart-bar-el" style="height:${h}px"></div><div class="chart-month">${m}</div></div>`;
+  }).join('');
+}
+
+// ── Documentos ──────────────────────────────────────────────────
+async function loadDocs() {
+  const rows = await api('GET','/api/documentos');
+  const tb = document.getElementById('doc-tbody');
+  if (!rows.length){tb.innerHTML='<tr><td colspan="8" class="empty">Nenhum documento cadastrado.</td></tr>';return;}
+  tb.innerHTML = rows.map(r=>`<tr>
+    <td class="td-code">${r.codigo}</td>
+    <td>${r.titulo}</td>
+    <td>${r.tipo}</td>
+    <td>${r.revisao}</td>
+    <td>${r.responsavel}</td>
+    <td>${r.proxima_revisao||'—'}</td>
+    <td>${badgeStatus(r.status)}</td>
+    <td>${delBtn('documentos',r.id,'loadDocs')}</td>
+  </tr>`).join('');
+}
+async function saveDoc(){
+  await api('POST','/api/documentos',{
+    codigo:document.getElementById('d-cod').value,
+    titulo:document.getElementById('d-title').value,
+    tipo:document.getElementById('d-tipo').value,
+    revisao:document.getElementById('d-rev').value||'Rev.00',
+    responsavel:document.getElementById('d-resp').value,
+    data_emissao:document.getElementById('d-data').value,
+    proxima_revisao:document.getElementById('d-prox').value,
+    status:document.getElementById('d-status').value,
+  });
+  toggleForm('fdoc');toast('Documento cadastrado!');loadDocs();
+}
+
+// ── NCs ─────────────────────────────────────────────────────────
+async function loadNCs() {
+  const rows = await api('GET','/api/ncs');
+  const tb = document.getElementById('nc-tbody');
+  if (!rows.length){tb.innerHTML='<tr><td colspan="8" class="empty">Nenhuma NC registrada.</td></tr>';return;}
+  tb.innerHTML = rows.map(r=>`<tr>
+    <td class="td-code">${r.numero}</td>
+    <td style="max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${r.descricao}</td>
+    <td>${r.origem}</td>
+    <td>${badgeGrau(r.grau)}</td>
+    <td>${r.responsavel}</td>
+    <td>${r.prazo||'—'}</td>
+    <td>${badgeStatus(r.status)}</td>
+    <td>${delBtn('ncs',r.id,'loadNCs')}</td>
+  </tr>`).join('');
+}
+async function saveNC(){
+  await api('POST','/api/ncs',{
+    numero:document.getElementById('nc-num').value,
+    descricao:document.getElementById('nc-desc').value,
+    origem:document.getElementById('nc-orig').value,
+    grau:document.getElementById('nc-grau').value,
+    responsavel:document.getElementById('nc-resp').value,
+    acao_corretiva:document.getElementById('nc-acao').value,
+    prazo:document.getElementById('nc-prazo').value,
+    status:document.getElementById('nc-status').value,
+  });
+  toggleForm('fnc');toast('NC registrada!');loadNCs();
+}
+
+// ── Auditorias ──────────────────────────────────────────────────
+async function loadAuds() {
+  const rows = await api('GET','/api/auditorias');
+  const tb = document.getElementById('aud-tbody');
+  if (!rows.length){tb.innerHTML='<tr><td colspan="7" class="empty">Nenhuma auditoria cadastrada.</td></tr>';return;}
+  tb.innerHTML = rows.map(r=>`<tr>
+    <td class="td-code">${r.numero}</td>
+    <td>${r.data}</td>
+    <td>${r.auditor}</td>
+    <td>${r.area}</td>
+    <td>${r.ncs_encontradas}</td>
+    <td>${badgeStatus(r.status)}</td>
+    <td>${delBtn('auditorias',r.id,'loadAuds')}</td>
+  </tr>`).join('');
+}
+async function saveAud(){
+  await api('POST','/api/auditorias',{
+    numero:document.getElementById('a-num').value,
+    data:document.getElementById('a-data').value,
+    auditor:document.getElementById('a-aud').value,
+    area:document.getElementById('a-area').value,
+    escopo:document.getElementById('a-esc').value,
+    ncs_encontradas:parseInt(document.getElementById('a-ncs').value)||0,
+    status:document.getElementById('a-status').value,
+  });
+  toggleForm('faud');toast('Auditoria agendada!');loadAuds();
+}
+
+// ── Treinamentos ────────────────────────────────────────────────
+async function loadTreis() {
+  const rows = await api('GET','/api/treinamentos');
+  const tb = document.getElementById('trei-tbody');
+  if (!rows.length){tb.innerHTML='<tr><td colspan="7" class="empty">Nenhum treinamento registrado.</td></tr>';return;}
+  tb.innerHTML = rows.map(r=>`<tr>
+    <td>${r.nome}</td>
+    <td>${r.data}</td>
+    <td>${r.instrutor}</td>
+    <td>${r.carga_horaria||'—'}</td>
+    <td>${r.participantes||'—'}</td>
+    <td><span class="badge badge-${r.eficacia>=80?'success':'warning'}">${r.eficacia}%</span></td>
+    <td>${delBtn('treinamentos',r.id,'loadTreis')}</td>
+  </tr>`).join('');
+}
+async function saveTrei(){
+  await api('POST','/api/treinamentos',{
+    nome:document.getElementById('t-nome').value,
+    data:document.getElementById('t-data').value,
+    instrutor:document.getElementById('t-inst').value,
+    carga_horaria:document.getElementById('t-ch').value,
+    participantes:document.getElementById('t-part').value,
+    eficacia:parseInt(document.getElementById('t-ef').value)||0,
+  });
+  toggleForm('ftrei');toast('Treinamento salvo!');loadTreis();
+}
+
+// ── Fornecedores ────────────────────────────────────────────────
+async function loadForns() {
+  const rows = await api('GET','/api/fornecedores');
+  const tb = document.getElementById('forn-tbody');
+  if (!rows.length){tb.innerHTML='<tr><td colspan="6" class="empty">Nenhum fornecedor cadastrado.</td></tr>';return;}
+  tb.innerHTML = rows.map(r=>`<tr>
+    <td>${r.razao_social}</td>
+    <td>${r.cnpj||'—'}</td>
+    <td>${r.produto_servico}</td>
+    <td><strong>${r.avaliacao}</strong></td>
+    <td>${badgeStatus(r.status)}</td>
+    <td>${delBtn('fornecedores',r.id,'loadForns')}</td>
+  </tr>`).join('');
+}
+async function saveForn(){
+  await api('POST','/api/fornecedores',{
+    razao_social:document.getElementById('f-nome').value,
+    cnpj:document.getElementById('f-cnpj').value,
+    produto_servico:document.getElementById('f-prod').value,
+    avaliacao:parseFloat(document.getElementById('f-nota').value)||0,
+    status:document.getElementById('f-status').value,
+  });
+  toggleForm('fforn');toast('Fornecedor cadastrado!');loadForns();
+}
+
+// ── Procedimentos ───────────────────────────────────────────────
+function loadProcedimentos() {
+  const obrig=['Controle de documentos e registros','Auditorias internas','Controle de NCs e ações corretivas','Análise crítica pela direção','Gestão de competências e treinamentos','Qualificação de fornecedores','Controle de produto/serviço não conforme'];
+  document.getElementById('proc-obrig').innerHTML = obrig.map(p=>`<div class="proc-item"><div class="proc-dot" style="background:var(--green)"></div>${p}</div>`).join('');
+  const op=['Execução de alvenaria','Execução de revestimento argamassado','Execução de estrutura de concreto','Inspeção e recebimento de materiais','Controle de serviços de terceiros','Rastreabilidade de materiais e insumos'];
+  document.getElementById('proc-op').innerHTML = op.map(p=>`<div class="proc-item"><div class="proc-dot" style="background:var(--blue)"></div>${p}</div>`).join('');
+  const clausulas=['4 — Contexto','5 — Liderança','6 — Planejamento','7 — Apoio','7.2 — Competência','7.3 — Conscientização','7.5 — Documentação','8 — Operação','8.4 — Compras','8.5 — Produção','9.1 — Monitoramento','9.2 — Auditoria','10.2 — NC e ações'];
+  document.getElementById('clausulas').innerHTML = clausulas.map(c=>`<span class="badge badge-info">${c}</span>`).join('');
+}
+
+// ── Indicadores ─────────────────────────────────────────────────
+function loadIndicadores() {
+  const inds=[
+    {name:'Não conformidades abertas',val:'3',unit:'NCs',meta:'meta: 0',pct:60,ok:false},
+    {name:'Eficácia de treinamentos',val:'87',unit:'%',meta:'meta: ≥80%',pct:87,ok:true},
+    {name:'Auditorias realizadas no prazo',val:'100',unit:'%',meta:'meta: 100%',pct:100,ok:true},
+    {name:'Fornecedores qualificados',val:'67',unit:'%',meta:'meta: ≥90%',pct:67,ok:false},
+    {name:'Taxa de retrabalho em obra',val:'4',unit:'%',meta:'meta: ≤3%',pct:40,ok:false},
+    {name:'Satisfação do cliente (NPS)',val:'72',unit:'pts',meta:'meta: ≥70',pct:80,ok:true},
+  ];
+  document.getElementById('ind-grid').innerHTML = inds.map(ind=>{
+    const c=ind.ok?'var(--green)':'var(--amber)';
+    return `<div class="ind-card">
+      <div class="ind-name">${ind.name}</div>
+      <div class="ind-val">${ind.val}<span class="ind-unit"> ${ind.unit}</span></div>
+      <div class="ind-meta">${ind.meta}</div>
+      <div class="prog-bar"><div class="prog-fill" style="width:${ind.pct}%;background:${c}"></div></div>
+    </div>`;
+  }).join('');
+}
+
+// ── Page router ─────────────────────────────────────────────────
+function loadPage(name) {
+  const map = {
+    dashboard: loadDashboard,
+    documentos: loadDocs,
+    ncs: loadNCs,
+    auditorias: loadAuds,
+    treinamentos: loadTreis,
+    fornecedores: loadForns,
+    procedimentos: loadProcedimentos,
+    indicadores: loadIndicadores,
+  };
+  if (map[name]) map[name]();
+}
+
+// Initial load
+loadDashboard();
+</script>
+</body>
+</html>
