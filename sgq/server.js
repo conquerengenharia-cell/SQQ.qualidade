@@ -1,7 +1,6 @@
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
-const fs = require('fs');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -10,91 +9,148 @@ app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
-// ── In-memory DB with file persistence (JSON) ─────────────────────
-const DB_FILE = path.join(__dirname, 'db', 'sgq.json');
-const dbDir = path.join(__dirname, 'db');
-if (!fs.existsSync(dbDir)) fs.mkdirSync(dbDir, { recursive: true });
+// ── PostgreSQL via pg ─────────────────────────────────────────────
+const { Pool } = require('pg');
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: process.env.DATABASE_URL ? { rejectUnauthorized: false } : false
+});
 
-let db = {
-  documentos: [],
-  nao_conformidades: [],
-  auditorias: [],
-  treinamentos: [],
-  fornecedores: [],
-  _seq: { documentos: 1, nao_conformidades: 1, auditorias: 1, treinamentos: 1, fornecedores: 1 }
-};
-
-// Load from file if exists
-if (fs.existsSync(DB_FILE)) {
-  try { db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); } catch(e) {}
+async function query(sql, params = []) {
+  const client = await pool.connect();
+  try { return await client.query(sql, params); }
+  finally { client.release(); }
 }
 
-function save() {
-  fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2));
-}
+// ── Schema ────────────────────────────────────────────────────────
+async function initDB() {
+  await query(`
+    CREATE TABLE IF NOT EXISTS documentos (
+      id SERIAL PRIMARY KEY,
+      codigo TEXT NOT NULL,
+      titulo TEXT NOT NULL,
+      tipo TEXT NOT NULL,
+      revisao TEXT NOT NULL,
+      responsavel TEXT NOT NULL,
+      data_emissao TEXT,
+      proxima_revisao TEXT,
+      status TEXT DEFAULT 'Vigente',
+      criado_em TIMESTAMPTZ DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS nao_conformidades (
+      id SERIAL PRIMARY KEY,
+      numero TEXT NOT NULL,
+      descricao TEXT NOT NULL,
+      origem TEXT NOT NULL,
+      grau TEXT NOT NULL,
+      responsavel TEXT NOT NULL,
+      acao_corretiva TEXT,
+      prazo TEXT,
+      status TEXT DEFAULT 'Aberta',
+      criado_em TIMESTAMPTZ DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS auditorias (
+      id SERIAL PRIMARY KEY,
+      numero TEXT NOT NULL,
+      data TEXT NOT NULL,
+      auditor TEXT NOT NULL,
+      area TEXT NOT NULL,
+      escopo TEXT,
+      ncs_encontradas INTEGER DEFAULT 0,
+      status TEXT DEFAULT 'Planejada',
+      criado_em TIMESTAMPTZ DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS treinamentos (
+      id SERIAL PRIMARY KEY,
+      nome TEXT NOT NULL,
+      data TEXT NOT NULL,
+      instrutor TEXT NOT NULL,
+      carga_horaria TEXT,
+      participantes TEXT,
+      eficacia INTEGER,
+      criado_em TIMESTAMPTZ DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS fornecedores (
+      id SERIAL PRIMARY KEY,
+      razao_social TEXT NOT NULL,
+      cnpj TEXT,
+      produto_servico TEXT NOT NULL,
+      avaliacao NUMERIC,
+      status TEXT DEFAULT 'Em avaliação',
+      criado_em TIMESTAMPTZ DEFAULT NOW()
+    );
+  `);
 
-// Seed if empty
-function seedTable(table, rows) {
-  if (db[table].length === 0) {
-    rows.forEach(r => {
-      r.id = db._seq[table]++;
-      r.criado_em = new Date().toISOString();
-      db[table].push(r);
-    });
-    save();
+  // Seed
+  const { rows: docs } = await query('SELECT COUNT(*) as c FROM documentos');
+  if (docs[0].c == 0) {
+    await query(`INSERT INTO documentos (codigo,titulo,tipo,revisao,responsavel,data_emissao,proxima_revisao,status) VALUES
+      ('MQ-01','Manual da Qualidade','Manual','Rev.02','Dir. Técnico','2024-01-10','2025-01-10','Vigente'),
+      ('PQ-01','Controle de documentos e registros','Procedimento','Rev.03','RD','2024-02-01','2025-02-01','Vigente'),
+      ('PQ-02','Auditorias internas','Procedimento','Rev.02','RD','2024-02-01','2025-02-01','Vigente'),
+      ('PQ-03','Controle de não conformidades','Procedimento','Rev.01','RD','2024-03-01','2025-03-01','Em revisão'),
+      ('IT-01','Execução de alvenaria','Instrução de trabalho','Rev.02','Engenheiro','2024-04-01','2025-04-01','Vigente'),
+      ('FR-01','Registro de inspeção de serviço','Formulário','Rev.01','Eng. Obra','2024-04-01','2025-04-01','Vigente')`);
   }
+  const { rows: ncs } = await query('SELECT COUNT(*) as c FROM nao_conformidades');
+  if (ncs[0].c == 0) {
+    await query(`INSERT INTO nao_conformidades (numero,descricao,origem,grau,responsavel,acao_corretiva,prazo,status) VALUES
+      ('NC-005','Ausência de registro de inspeção em laje','Auditoria interna','Maior','Eng. Silva','Implementar checklist diário','2025-06-10','Aberta'),
+      ('NC-006','Fornecedor não qualificado na lista aprovada','Auditoria interna','Menor','RD','Qualificar ou substituir fornecedor','2025-06-30','Em andamento'),
+      ('NC-007','Procedimento não seguido na execução de revestimento','Inspeção de obra','Crítica','Mestre','Retreinamento imediato da equipe','2025-06-20','Aberta')`);
+  }
+  const { rows: auds } = await query('SELECT COUNT(*) as c FROM auditorias');
+  if (auds[0].c == 0) {
+    await query(`INSERT INTO auditorias (numero,data,auditor,area,escopo,ncs_encontradas,status) VALUES
+      ('AI-2025-001','2025-03-15','Carlos Mendes','Gestão de documentos','Cláusulas 7.5 e 8.4',1,'Concluída'),
+      ('AI-2025-002','2025-05-20','Ana Ribeiro','Execução de obra','Cláusulas 8.1 e 8.5',2,'Concluída'),
+      ('AI-2025-003','2025-07-10','Carlos Mendes','Compras e fornecedores','Cláusula 8.4',0,'Planejada')`);
+  }
+  const { rows: trei } = await query('SELECT COUNT(*) as c FROM treinamentos');
+  if (trei[0].c == 0) {
+    await query(`INSERT INTO treinamentos (nome,data,instrutor,carga_horaria,participantes,eficacia) VALUES
+      ('Integração ao SGQ','2025-01-10','RD','4h','12 funcionários',92),
+      ('Execução de revestimentos','2025-02-15','Eng. Silva','8h','6 pedreiros',85),
+      ('Uso de EPIs','2025-03-01','SESMT','2h','20 funcionários',95)`);
+  }
+  const { rows: forn } = await query('SELECT COUNT(*) as c FROM fornecedores');
+  if (forn[0].c == 0) {
+    await query(`INSERT INTO fornecedores (razao_social,cnpj,produto_servico,avaliacao,status) VALUES
+      ('Concretão Ltda','12.345.678/0001-90','Concreto usinado',9.0,'Qualificado'),
+      ('Aço Norte','23.456.789/0001-01','Aço / ferragem',8.5,'Qualificado'),
+      ('Cal & Areia ME','34.567.890/0001-12','Argamassa',6.0,'Em avaliação')`);
+  }
+  console.log('Banco de dados pronto.');
 }
 
-seedTable('documentos', [
-  { codigo:'MQ-01', titulo:'Manual da Qualidade', tipo:'Manual', revisao:'Rev.02', responsavel:'Dir. Técnico', data_emissao:'2024-01-10', proxima_revisao:'2025-01-10', status:'Vigente' },
-  { codigo:'PQ-01', titulo:'Controle de documentos e registros', tipo:'Procedimento', revisao:'Rev.03', responsavel:'RD', data_emissao:'2024-02-01', proxima_revisao:'2025-02-01', status:'Vigente' },
-  { codigo:'PQ-02', titulo:'Auditorias internas', tipo:'Procedimento', revisao:'Rev.02', responsavel:'RD', data_emissao:'2024-02-01', proxima_revisao:'2025-02-01', status:'Vigente' },
-  { codigo:'PQ-03', titulo:'Controle de não conformidades', tipo:'Procedimento', revisao:'Rev.01', responsavel:'RD', data_emissao:'2024-03-01', proxima_revisao:'2025-03-01', status:'Em revisão' },
-  { codigo:'IT-01', titulo:'Execução de alvenaria', tipo:'Instrução de trabalho', revisao:'Rev.02', responsavel:'Engenheiro', data_emissao:'2024-04-01', proxima_revisao:'2025-04-01', status:'Vigente' },
-  { codigo:'FR-01', titulo:'Registro de inspeção de serviço', tipo:'Formulário', revisao:'Rev.01', responsavel:'Eng. Obra', data_emissao:'2024-04-01', proxima_revisao:'2025-04-01', status:'Vigente' },
-]);
-seedTable('nao_conformidades', [
-  { numero:'NC-005', descricao:'Ausência de registro de inspeção em laje', origem:'Auditoria interna', grau:'Maior', responsavel:'Eng. Silva', acao_corretiva:'Implementar checklist diário de inspeção', prazo:'2025-06-10', status:'Aberta' },
-  { numero:'NC-006', descricao:'Fornecedor não qualificado na lista aprovada', origem:'Auditoria interna', grau:'Menor', responsavel:'RD', acao_corretiva:'Qualificar fornecedor ou substituir', prazo:'2025-06-30', status:'Em andamento' },
-  { numero:'NC-007', descricao:'Procedimento não seguido na execução de revestimento', origem:'Inspeção de obra', grau:'Crítica', responsavel:'Mestre', acao_corretiva:'Retreinamento imediato da equipe', prazo:'2025-06-20', status:'Aberta' },
-]);
-seedTable('auditorias', [
-  { numero:'AI-2025-001', data:'2025-03-15', auditor:'Carlos Mendes', area:'Gestão de documentos', escopo:'Cláusulas 7.5 e 8.4', ncs_encontradas:1, status:'Concluída' },
-  { numero:'AI-2025-002', data:'2025-05-20', auditor:'Ana Ribeiro', area:'Execução de obra', escopo:'Cláusulas 8.1 e 8.5', ncs_encontradas:2, status:'Concluída' },
-  { numero:'AI-2025-003', data:'2025-07-10', auditor:'Carlos Mendes', area:'Compras e fornecedores', escopo:'Cláusula 8.4', ncs_encontradas:0, status:'Planejada' },
-]);
-seedTable('treinamentos', [
-  { nome:'Integração ao SGQ', data:'2025-01-10', instrutor:'RD', carga_horaria:'4h', participantes:'12 funcionários', eficacia:92 },
-  { nome:'Execução de revestimentos', data:'2025-02-15', instrutor:'Eng. Silva', carga_horaria:'8h', participantes:'6 pedreiros', eficacia:85 },
-  { nome:'Uso de EPIs', data:'2025-03-01', instrutor:'SESMT', carga_horaria:'2h', participantes:'20 funcionários', eficacia:95 },
-]);
-seedTable('fornecedores', [
-  { razao_social:'Concretão Ltda', cnpj:'12.345.678/0001-90', produto_servico:'Concreto usinado', avaliacao:9.0, status:'Qualificado' },
-  { razao_social:'Aço Norte', cnpj:'23.456.789/0001-01', produto_servico:'Aço / ferragem', avaliacao:8.5, status:'Qualificado' },
-  { razao_social:'Cal & Areia ME', cnpj:'34.567.890/0001-12', produto_servico:'Argamassa', avaliacao:6.0, status:'Em avaliação' },
-]);
-
-// ── Generic CRUD ─────────────────────────────────────────────────
+// ── CRUD factory ──────────────────────────────────────────────────
 function crud(table, fields) {
   const router = express.Router();
-  router.get('/', (req, res) => res.json([...db[table]].reverse()));
-  router.post('/', (req, res) => {
-    const row = { id: db._seq[table]++, criado_em: new Date().toISOString() };
-    fields.forEach(f => { if (req.body[f] !== undefined) row[f] = req.body[f]; });
-    db[table].push(row);
-    save();
-    res.json(row);
+  router.get('/', async (req, res) => {
+    const { rows } = await query(`SELECT * FROM ${table} ORDER BY id DESC`);
+    res.json(rows);
   });
-  router.put('/:id', (req, res) => {
-    const idx = db[table].findIndex(r => r.id == req.params.id);
-    if (idx < 0) return res.status(404).json({ error: 'Not found' });
-    fields.forEach(f => { if (req.body[f] !== undefined) db[table][idx][f] = req.body[f]; });
-    save();
-    res.json(db[table][idx]);
+  router.post('/', async (req, res) => {
+    const cols = fields.filter(f => req.body[f] !== undefined);
+    const vals = cols.map(c => req.body[c]);
+    const placeholders = cols.map((_,i) => `$${i+1}`).join(',');
+    const { rows } = await query(
+      `INSERT INTO ${table} (${cols.join(',')}) VALUES (${placeholders}) RETURNING *`, vals
+    );
+    res.json(rows[0]);
   });
-  router.delete('/:id', (req, res) => {
-    db[table] = db[table].filter(r => r.id != req.params.id);
-    save();
+  router.put('/:id', async (req, res) => {
+    const cols = fields.filter(f => req.body[f] !== undefined);
+    const vals = cols.map(c => req.body[c]);
+    const set = cols.map((c,i) => `${c}=$${i+1}`).join(',');
+    const { rows } = await query(
+      `UPDATE ${table} SET ${set} WHERE id=$${cols.length+1} RETURNING *`,
+      [...vals, req.params.id]
+    );
+    res.json(rows[0]);
+  });
+  router.delete('/:id', async (req, res) => {
+    await query(`DELETE FROM ${table} WHERE id=$1`, [req.params.id]);
     res.json({ ok: true });
   });
   return router;
@@ -106,20 +162,19 @@ app.use('/api/auditorias', crud('auditorias', ['numero','data','auditor','area',
 app.use('/api/treinamentos', crud('treinamentos', ['nome','data','instrutor','carga_horaria','participantes','eficacia']));
 app.use('/api/fornecedores', crud('fornecedores', ['razao_social','cnpj','produto_servico','avaliacao','status']));
 
-app.get('/api/dashboard', (req, res) => {
-  const ncsAbertas = db.nao_conformidades.filter(n => n.status !== 'Fechada');
-  const audsAno = db.auditorias.filter(a => (a.data||'').startsWith('2025'));
-  const avgEficacia = db.treinamentos.length
-    ? Math.round(db.treinamentos.reduce((s,t) => s + (Number(t.eficacia)||0), 0) / db.treinamentos.length)
-    : 0;
-  res.json({
-    docs: { total: db.documentos.length, revisao: db.documentos.filter(d => d.status === 'Em revisão').length },
-    ncs: { total: ncsAbertas.length, criticas: ncsAbertas.filter(n => n.grau === 'Crítica').length },
-    auds: { total: audsAno.length, concluidas: audsAno.filter(a => a.status === 'Concluída').length },
-    eficacia: avgEficacia,
-  });
+app.get('/api/dashboard', async (req, res) => {
+  const { rows: [docs] } = await query(`SELECT COUNT(*) as total, SUM(CASE WHEN status='Em revisão' THEN 1 ELSE 0 END) as revisao FROM documentos`);
+  const { rows: [ncs] } = await query(`SELECT COUNT(*) as total, SUM(CASE WHEN grau='Crítica' THEN 1 ELSE 0 END) as criticas FROM nao_conformidades WHERE status != 'Fechada'`);
+  const { rows: [auds] } = await query(`SELECT COUNT(*) as total, SUM(CASE WHEN status='Concluída' THEN 1 ELSE 0 END) as concluidas FROM auditorias WHERE data LIKE '2025%'`);
+  const { rows: [trei] } = await query(`SELECT ROUND(AVG(eficacia)) as media FROM treinamentos`);
+  res.json({ docs, ncs, auds, eficacia: Number(trei.media) || 0 });
 });
 
 app.get('*', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 
-app.listen(PORT, () => console.log(`SGQ rodando em http://localhost:${PORT}`));
+initDB().then(() => {
+  app.listen(PORT, () => console.log(`SGQ rodando em http://localhost:${PORT}`));
+}).catch(err => {
+  console.error('Erro ao iniciar banco:', err);
+  process.exit(1);
+});
